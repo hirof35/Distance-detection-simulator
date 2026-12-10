@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>距離探知シミュレーター (JS)</title>
+  <style>
+    body { background: #111; color: #0f0; font-family: monospace; text-align: center; }
+    canvas { border: 1px solid #0f0; background: #001a00; cursor: crosshair; }
+  </style>
+</head>
+<body>
+  <h2>LiDAR / 超音波 距離探知シミュレーター</h2>
+  <p id="status">マウスをキャンバス内で動かしてください</p>
+  <canvas id="radar" width="500" height="500"></canvas>
+
+  <script>
+    const canvas = document.getElementById('radar');
+    const ctx = canvas.getContext('2d');
+    const status = document.getElementById('status');
+
+    const sensor = { x: 250, y: 450, maxRange: 380, fov: Math.PI / 2 }; // 視野角90度
+    let target = { x: 250, y: 200 };
+
+    canvas.addEventListener('mousemove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      target.x = e.clientX - rect.left;
+      target.y = e.clientY - rect.top;
+    });
+
+    function update() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // 1. センサーの検知エリア描画
+      ctx.beginPath();
+      ctx.moveTo(sensor.x, sensor.y);
+      ctx.arc(sensor.x, sensor.y, sensor.maxRange, -Math.PI/2 - sensor.fov/2, -Math.PI/2 + sensor.fov/2);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(0, 255, 0, 0.1)';
+      ctx.fill();
+      ctx.strokeStyle = '#0f0';
+      ctx.stroke();
+
+      // 2. 距離と角度の計算
+      const dx = target.x - sensor.x;
+      const dy = target.y - sensor.y;
+      const trueDistance = Math.hypot(dx, dy);
+      const angle = Math.atan2(dy, dx); // ラジアン (-PI/2 が真上)
+      const angleDiff = Math.abs(angle - (-Math.PI / 2));
+
+      // 検知判定（最大距離以内 かつ 視野角内）
+      const isDetected = trueDistance <= sensor.maxRange && angleDiff <= sensor.fov / 2;
+
+      // 3. ターゲット描画
+      ctx.beginPath();
+      ctx.arc(target.x, target.y, 10, 0, Math.PI * 2);
+      ctx.fillStyle = isDetected ? '#ff3333' : '#666';
+      ctx.fill();
+
+      // 4. レーザー/音波の描画と数値表示
+      if (isDetected) {
+        // 現実のセンサーを模した微小ノイズ (±1.5px)
+        const noise = (Math.random() - 0.5) * 3;
+        const measuredDistance = (trueDistance + noise).toFixed(1);
+
+        ctx.beginPath();
+        ctx.moveTo(sensor.x, sensor.y);
+        ctx.lineTo(target.x, target.y);
+        ctx.strokeStyle = '#ff3333';
+        ctx.stroke();
+
+        status.textContent = `状態: 検知中 | 距離: ${measuredDistance} cm | 角度: ${(angle * 180 / Math.PI + 90).toFixed(1)}°`;
+      } else {
+        status.textContent = `状態: 範囲外 (Out of Range)`;
+      }
+
+      requestAnimationFrame(update);
+    }
+    update();
+  </script>
+</body>
+</html>
